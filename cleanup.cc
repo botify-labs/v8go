@@ -170,8 +170,22 @@ void ContextCleanup(ContextPtr ctx) {
   ctx->unboundScripts.swap(kept);
 }
 
+// Whether us is a script of iso's internal context, i.e. one that Cleanup has
+// not freed. retained_scripts holds the scripts of every isolate: a script
+// freed by Cleanup may have the address of a script of another isolate, which
+// Retain and Release must leave alone. Only compares addresses: us may be
+// freed. The caller holds iso's Locker.
+static bool InternalScript(IsolatePtr iso, m_unboundScript* us) {
+  auto& scripts = isolateInternalContext(iso)->unboundScripts;
+  return std::find(scripts.begin(), scripts.end(), us) != scripts.end();
+}
+
 void UnboundScriptRetain(IsolatePtr iso, UnboundScriptPtr us) {
-  (void)iso;
+  Locker locker(iso);
+  Isolate::Scope isolate_scope(iso);
+  if (!InternalScript(iso, us)) {
+    return;
+  }
   std::lock_guard<std::mutex> lock(retained_scripts_mu);
   retained_scripts.insert(us);
 }
@@ -179,6 +193,9 @@ void UnboundScriptRetain(IsolatePtr iso, UnboundScriptPtr us) {
 int UnboundScriptRelease(IsolatePtr iso, UnboundScriptPtr us) {
   Locker locker(iso);
   Isolate::Scope isolate_scope(iso);
+  if (!InternalScript(iso, us)) {
+    return 0;
+  }
   {
     std::lock_guard<std::mutex> lock(retained_scripts_mu);
     if (retained_scripts.erase(us) == 0) {

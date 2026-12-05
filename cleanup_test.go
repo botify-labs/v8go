@@ -740,3 +740,61 @@ func TestDisposeFreesRetainedUnboundScripts(t *testing.T) {
 		iso.Dispose()
 	}
 }
+
+// A script freed by Cleanup may have the address of a script of another
+// isolate: Retain and Release on it must leave that script alone.
+func TestStaleScriptLeavesAnotherIsolateAlone(t *testing.T) {
+	a := v8.NewIsolate()
+	defer a.Dispose()
+	b := v8.NewIsolate()
+	defer b.Dispose()
+
+	var stale []*v8.UnboundScript
+	freed := map[uintptr]bool{}
+	for i := 0; i < 20; i++ {
+		us, err := a.CompileUnboundScript("1", "a.js", v8.CompileOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		stale = append(stale, us)
+		freed[us.Addr()] = true
+	}
+	a.Cleanup()
+
+	var reused *v8.UnboundScript
+	for i := 0; i < 200 && reused == nil; i++ {
+		us, err := b.CompileUnboundScript("40 + 2", "b.js", v8.CompileOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if freed[us.Addr()] {
+			reused = us
+		}
+	}
+	if reused == nil {
+		t.Skip("no script of b got the address of a freed script of a")
+	}
+	reused.Retain()
+
+	for _, us := range stale {
+		us.Retain()
+		us.Release()
+	}
+	b.Cleanup()
+	if n := b.InternalUnboundScriptCount(); n != 1 {
+		t.Fatalf("expected the retained script of b alone after Cleanup, got %d", n)
+	}
+	ctx := v8.NewContext(b)
+	defer ctx.Close()
+	v, err := reused.Run(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Int32() != 42 {
+		t.Fatalf("expected 42, got %v", v)
+	}
+	reused.Release()
+	if n := b.InternalUnboundScriptCount(); n != 0 {
+		t.Fatalf("expected 0 unbound scripts after Release, got %d", n)
+	}
+}

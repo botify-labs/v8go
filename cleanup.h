@@ -48,7 +48,8 @@ typedef m_unboundScript* UnboundScriptPtr;
 // UnboundScriptRetain makes ContextCleanup keep us, a script of the
 // isolate's internal context (IsolateCompileUnboundScript), until
 // UnboundScriptRelease or the isolate's disposal. UnboundScriptRelease frees
-// a script so kept and returns 1, and does nothing on any other one (0).
+// a script so kept and returns 1, and does nothing on any other one (0). Both
+// do nothing on a script that is no longer in the internal context.
 extern void UnboundScriptRetain(IsolatePtr iso, UnboundScriptPtr us);
 extern int UnboundScriptRelease(IsolatePtr iso, UnboundScriptPtr us);
 
