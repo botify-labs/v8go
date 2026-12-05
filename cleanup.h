@@ -49,7 +49,8 @@ typedef m_unboundScript* UnboundScriptPtr;
 // isolate's internal context (IsolateCompileUnboundScript), until
 // UnboundScriptRelease or the isolate's disposal. UnboundScriptRelease frees
 // a script so kept and returns 1, and does nothing on any other one (0). Both
-// do nothing on a script that is no longer in the internal context.
+// do nothing on a script that is no longer in the internal context. A freed
+// script whose address a later script of the isolate got is that script.
 extern void UnboundScriptRetain(IsolatePtr iso, UnboundScriptPtr us);
 extern int UnboundScriptRelease(IsolatePtr iso, UnboundScriptPtr us);
 

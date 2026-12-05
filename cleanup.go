@@ -112,8 +112,9 @@ func (u *UnboundScript) Retain() {
 
 // Release frees u, kept by Retain, at once. It does nothing on a script Retain
 // did not keep, which Isolate.Cleanup frees, and on a script that Cleanup has
-// freed. It must not be called after the Isolate's Dispose, which frees the
-// scripts it kept.
+// freed, unless a later script of the same Isolate got u's address and was
+// kept: Release would then free that one. It must not be called after the
+// Isolate's Dispose, which frees the scripts it kept.
 func (u *UnboundScript) Release() {
 	if u.ptr == nil {
 		return
